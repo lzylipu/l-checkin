@@ -7,6 +7,7 @@ import re
 import time
 from loguru import logger
 from curl_cffi import requests
+from curl_cffi.requests import exceptions as request_errors
 
 
 class NotificationManager:
@@ -70,7 +71,7 @@ class NotificationManager:
                 response.raise_for_status()
                 logger.success(f"Server酱³推送成功: {response.text}")
                 return True
-            except requests.HTTPError as e:
+            except request_errors.HTTPError as e:
                 # 4xx 是配置/权限问题，重试不会恢复；只有 5xx 值得短间隔重试
                 logger.error(f"Server酱³推送失败: {str(e)}")
                 status = e.response.status_code if e.response is not None else 0
@@ -80,13 +81,13 @@ class NotificationManager:
                     sleep_time = 15 * (attempt + 1)
                     logger.info(f"将在 {sleep_time} 秒后重试...")
                     time.sleep(sleep_time)
-            except (requests.Timeout, requests.ConnectionError) as e:
+            except (request_errors.Timeout, request_errors.ConnectionError) as e:
                 logger.error(f"Server酱³网络请求失败: {str(e)}")
                 if attempt < attempts - 1:
                     sleep_time = 15 * (attempt + 1)
                     logger.info(f"将在 {sleep_time} 秒后重试...")
                     time.sleep(sleep_time)
-            except requests.RequestException as e:
+            except request_errors.RequestException as e:
                 logger.error(f"Server酱³请求异常，不再重试: {str(e)}")
                 return False
         
