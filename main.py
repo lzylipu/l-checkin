@@ -51,8 +51,20 @@ BROWSE_ENABLED = os.environ.get("BROWSE_ENABLED", "true").strip().lower() not in
     "0",
     "off",
 ]
-TOPIC_LIMIT = int(os.environ.get("TOPIC_LIMIT", "50"))  # 发现帖子数上限
-BROWSE_COUNT = int(os.environ.get("BROWSE_COUNT", "20"))  # 浏览帖子数量
+def _optional_int_env(name: str, default: int) -> int:
+    """GitHub Secrets 未配置时，Actions 会传入空字符串而不是不设变量。"""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        logger.warning(f"{name}={raw!r} 不是整数，使用默认值 {default}")
+        return default
+
+
+TOPIC_LIMIT = _optional_int_env("TOPIC_LIMIT", 50)  # 发现帖子数上限
+BROWSE_COUNT = _optional_int_env("BROWSE_COUNT", 20)  # 浏览帖子数量
 
 HOME_URL = "https://linux.do/"
 

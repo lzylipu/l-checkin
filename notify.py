@@ -4,7 +4,6 @@
 
 import os
 import re
-import random
 import time
 from loguru import logger
 from curl_cffi import requests
@@ -64,19 +63,32 @@ class NotificationManager:
         url = f"https://{uid}.push.ft07.com/send/{self.sc3_push_key}"
         params = {"title": title, "desp": message}
         
-        attempts = 5
+        attempts = 3
         for attempt in range(attempts):
             try:
                 response = requests.get(url, params=params, timeout=10)
                 response.raise_for_status()
                 logger.success(f"Server酱³推送成功: {response.text}")
                 return True
-            except Exception as e:
+            except requests.HTTPError as e:
+                # 4xx 是配置/权限问题，重试不会恢复；只有 5xx 值得短间隔重试
                 logger.error(f"Server酱³推送失败: {str(e)}")
+                status = e.response.status_code if e.response is not None else 0
+                if status < 500:
+                    return False
                 if attempt < attempts - 1:
-                    sleep_time = random.randint(180, 360)
+                    sleep_time = 15 * (attempt + 1)
                     logger.info(f"将在 {sleep_time} 秒后重试...")
                     time.sleep(sleep_time)
+            except (requests.Timeout, requests.ConnectionError) as e:
+                logger.error(f"Server酱³网络请求失败: {str(e)}")
+                if attempt < attempts - 1:
+                    sleep_time = 15 * (attempt + 1)
+                    logger.info(f"将在 {sleep_time} 秒后重试...")
+                    time.sleep(sleep_time)
+            except requests.RequestException as e:
+                logger.error(f"Server酱³请求异常，不再重试: {str(e)}")
+                return False
         
         return False
     
